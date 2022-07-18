@@ -3,7 +3,7 @@ Copyright (c) 2021 Yuma Mizuno. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Yuma Mizuno
 -/
-import category_theory.isomorphism
+import category_theory.isomorphism category_theory.functor.category
 import tactic.slice
 
 /-!
@@ -439,6 +439,21 @@ by rw [←whisker_left_iff, ←cancel_epi (α_ _ _ _).hom, ←cancel_mono (ρ_ _
 @[simp]
 lemma unitors_inv_equal : (λ_ (𝟙 a)).inv = (ρ_ (𝟙 a)).inv :=
 by simp [iso.inv_eq_inv]
+
+/--
+In a bicategory, the composition operation (a ⟶ b) → (b ⟶ c) → (a → c) is functorial.
+-/
+
+def comp_functor {a b c : B} : (a ⟶ b) ⥤ (b ⟶ c) ⥤ (a ⟶ c) := {
+  obj := λ f, {
+    obj := λ g, f ≫ g,
+    map := λ g₁ g₂ ϕ, f ◁ ϕ
+  },
+  map := λ f₁ f₂ ψ, {
+    app := λ g, ψ ▷ g,
+    naturality' := λ g₁ g₂ ϕ, whisker_exchange ψ ϕ
+  }
+}
 
 end bicategory
 
