@@ -7,7 +7,9 @@ import algebraic_topology.simplicial_object
 import algebraic_topology.topological_simplex
 import category_theory.limits.presheaf
 import category_theory.limits.types
+import category_theory.types
 import category_theory.yoneda
+import category_theory.category.basic
 import topology.category.Top.limits
 
 /-!
@@ -30,7 +32,7 @@ from a non-surjective order preserving function `fin n → fin n`
 a morphism `Δ[n] ⟶ ∂Δ[n]`.
 -/
 
-universes v u
+universes v u w
 
 open category_theory
 
@@ -44,9 +46,12 @@ def sSet : Type (u+1) := simplicial_object (Type u)
 
 namespace sSet
 
+set_option pp.universes true
 /-- The `n`-th standard simplex `Δ[n]` associated with a nonempty finite linear order `n`
 is the Yoneda embedding of `n`. -/
-def standard_simplex : simplex_category ⥤ sSet := yoneda
+def standard_simplex : simplex_category ⥤ sSet.{u} :=
+  (@yoneda.{0 0} simplex_category simplex_category.small_category)
+  ⋙ (whiskering_right simplex_categoryᵒᵖ Type (Type u)).obj (ulift_functor.{u 0})
 
 localized "notation `Δ[`n`]` := sSet.standard_simplex.obj (simplex_category.mk n)" in simplicial
 
@@ -57,7 +62,8 @@ section
 /-- The `m`-simplices of the `n`-th standard simplex are
 the monotone maps from `fin (m+1)` to `fin (n+1)`. -/
 def as_order_hom {n} {m} (α : Δ[n].obj m) :
-  order_hom (fin (m.unop.len+1)) (fin (n+1)) := α.to_order_hom
+  order_hom (fin (m.unop.len+1)) (fin (n+1)) :=
+  α.down.to_order_hom
 end
 
 /-- The boundary `∂Δ[n]` of the `n`-th standard simplex consists of
@@ -65,7 +71,7 @@ all `m`-simplices of `standard_simplex n` that are not surjective
 (when viewed as monotone function `m → n`). -/
 def boundary (n : ℕ) : sSet :=
 { obj := λ m, {α : Δ[n].obj m // ¬ function.surjective (as_order_hom α)},
-  map := λ m₁ m₂ f α, ⟨f.unop ≫ (α : Δ[n].obj m₁),
+  map := λ m₁ m₂ f α, ⟨ulift.up (f.unop ≫ α.val.down),
   by { intro h, apply α.property, exact function.surjective.of_comp h }⟩ }
 
 localized "notation `∂Δ[`n`]` := sSet.boundary n" in simplicial
@@ -82,7 +88,7 @@ for which the union of `{i}` and the range of `α` is not all of `n`
 def horn (n : ℕ) (i : fin (n+1)) : sSet :=
 { obj := λ m,
   { α : Δ[n].obj m // set.range (as_order_hom α) ∪ {i} ≠ set.univ },
-  map := λ m₁ m₂ f α, ⟨f.unop ≫ (α : Δ[n].obj m₁),
+  map := λ m₁ m₂ f α, ⟨ulift.up (f.unop ≫ α.val.down),
   begin
     intro h, apply α.property,
     rw set.eq_univ_iff_forall at h ⊢, intro j,
@@ -121,20 +127,26 @@ instance {n} : inhabited (sSet.truncated n) := ⟨(sk n).obj $ Δ[0]⟩
 
 end sSet
 
-/-- The functor associating the singular simplicial set to a topological space. -/
-noncomputable def Top.to_sSet : Top ⥤ sSet :=
-colimit_adj.restricted_yoneda simplex_category.to_Top
+/- The functor associating the singular simplicial set to a topological space. -/
+noncomputable def Top.to_sSet : Top.{u} ⥤ sSet.{u} :=
+-- Need to redo a bunch of stuff involving yoneda :(
+@colimit_adj.restricted_yoneda.{u (u+1)} (ulift_hom (ulift simplex_category))
+                                         (@ulift_hom.category (ulift simplex_category)
+                                                              (category_theory.ulift_category simplex_category))
+                                         Top Top.large_category
+                                         simplex_category.to_Top
+-- simplex_category.to_Top
 
-/-- The geometric realization functor. -/
-noncomputable def sSet.to_Top : sSet ⥤ Top :=
-colimit_adj.extend_along_yoneda simplex_category.to_Top
+/- The geometric realization functor. -/
+-- noncomputable def sSet.to_Top : sSet ⥤ Top :=
+-- colimit_adj.extend_along_yoneda simplex_category.to_Top
 
-/-- Geometric realization is left adjoint to the singular simplicial set construction. -/
-noncomputable def sSet_Top_adj : sSet.to_Top ⊣ Top.to_sSet :=
-colimit_adj.yoneda_adjunction _
+/- Geometric realization is left adjoint to the singular simplicial set construction. -/
+-- noncomputable def sSet_Top_adj : sSet.to_Top ⊣ Top.to_sSet :=
+-- colimit_adj.yoneda_adjunction _
 
-/-- The geometric realization of the representable simplicial sets agree
+/- The geometric realization of the representable simplicial sets agree
   with the usual topological simplices. -/
-noncomputable def sSet.to_Top_simplex :
-  (yoneda : simplex_category ⥤ _) ⋙ sSet.to_Top ≅ simplex_category.to_Top :=
-colimit_adj.is_extension_along_yoneda _
+-- noncomputable def sSet.to_Top_simplex :
+--   (yoneda : simplex_category ⥤ _) ⋙ sSet.to_Top ≅ simplex_category.to_Top :=
+-- colimit_adj.is_extension_along_yoneda _
